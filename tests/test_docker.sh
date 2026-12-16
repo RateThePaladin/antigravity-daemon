@@ -65,7 +65,7 @@ CONFIG_MODE=$(docker exec "$CONTAINER_ID" stat -c "%a" /config)
 CONTAINER_STATUS=$(docker inspect --format='{{.State.Status}}' "$CONTAINER_ID")
 [ "$CONTAINER_STATUS" == "running" ] || fail "Container is not running (Status: $CONTAINER_STATUS)"
 
-# 5. Check that developer tools (Go, Python, Node) are functional under the unprivileged user
+# 5. Check that developer tools (Go, Python, Node, .NET) are functional under the unprivileged user
 echo "Verifying developer tools..."
 docker exec "$CONTAINER_ID" gosu "${TEST_PUID}:${TEST_PGID}" go version
 docker exec "$CONTAINER_ID" gosu "${TEST_PUID}:${TEST_PGID}" python3 --version
@@ -74,6 +74,17 @@ echo "$NODE_VERSION"
 [[ "$NODE_VERSION" == v24.* ]] || fail "Expected Node.js v24.x, got $NODE_VERSION"
 docker exec "$CONTAINER_ID" gosu "${TEST_PUID}:${TEST_PGID}" npm --version
 docker exec "$CONTAINER_ID" gosu "${TEST_PUID}:${TEST_PGID}" bash -c "printf 'package main\nimport \"fmt\"\nfunc main() { fmt.Println(\"Go execution verified\") }\n' > /workspace/test.go && go run /workspace/test.go && rm /workspace/test.go"
+DOTNET_VERSION=$(docker exec "$CONTAINER_ID" gosu "${TEST_PUID}:${TEST_PGID}" dotnet --version)
+echo "dotnet $DOTNET_VERSION"
+[[ "$DOTNET_VERSION" == 9.0.* ]] || fail "Expected .NET 9.0.x, got $DOTNET_VERSION"
+docker exec "$CONTAINER_ID" gosu "${TEST_PUID}:${TEST_PGID}" env HOME=/config bash -euo pipefail -c '
+  tmpdir=$(mktemp -d /workspace/dotnet-test-XXXXXX)
+  trap "rm -rf \"$tmpdir\"" EXIT
+  dotnet new console -o "$tmpdir" >/dev/null
+  OUT=$(dotnet run --project "$tmpdir")
+  grep -qF "Hello, World!" <<< "$OUT"
+' || fail ".NET 9.0 build/run verification failed."
+echo "✓ .NET 9.0 SDK build & execution verified"
 
 # 6. Check PowerPoint generation and rendering toolchain under the unprivileged user
 echo "Verifying PowerPoint generation & rendering tools..."

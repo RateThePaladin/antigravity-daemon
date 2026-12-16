@@ -50,15 +50,17 @@ if is_true "${AGY_ALLOW_SUDO:-false}"; then
 fi
 
 # --- Directories & ownership -------------------------------------------------
-mkdir -p /config/go/bin /workspace
+mkdir -p /config/go/bin /config/.dotnet/tools /config/.nuget/packages /workspace
 chown -R "${PUID}:${PGID}" /config /workspace
 # /config holds OAuth tokens: keep it private to the agent user
 chmod 700 /config
 
-# Set HOME and Go environment so agy and dev tools know where to look for configs
+# Set HOME, Go, and .NET environment so agy and dev tools know where to look for configs
 export HOME=/config
 export GOPATH=/config/go
-export PATH="/config/go/bin:${PATH}"
+export DOTNET_CLI_HOME=/config
+export NUGET_PACKAGES=/config/.nuget/packages
+export PATH="/config/go/bin:/config/.dotnet/tools:${PATH}"
 
 # Generate the CLI settings if they don't exist yet
 mkdir -p /config/.gemini/antigravity-cli

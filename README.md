@@ -5,7 +5,7 @@ A lightweight, headless Docker wrapper for the Google Antigravity CLI. Designed 
 This container strictly follows Unraid Community Application best practices:
 - **PUID / PGID Support:** Runs as `nobody:users` to prevent root permission errors.
 - **Centralized `/config`:** Uses a single mapped directory for all persistent data.
-- **Robust Toolchain:** Pre-installed with Go, Python 3, Node.js, `npm`, `pip`, and `build-essential` so the agent can natively compile and test code without friction.
+- **Robust Toolchain:** Pre-installed with Go, Python 3, Node.js, .NET 9.0 SDK (including .NET & ASP.NET Core 9.0 runtimes), `npm`, `pip`, and `build-essential` so the agent can natively compile and test code without friction.
 - **PowerPoint Generation & Rendering:** Includes `python-pptx`, `pptxgenjs`, `pandoc`, `matplotlib`, `Pillow`, `librsvg2-bin`, LibreOffice Impress, `poppler-utils` (`pdftoppm`), and metric-compatible fonts (`Carlito`, `Caladea`, `Liberation`, `DejaVu`, `Noto`) so the agent can build `.pptx` decks and render slides to PDF/PNG for visual inspection.
 
 ## Unraid Installation
@@ -41,7 +41,7 @@ The container itself is configured via the environment variables below. The mode
 |---|---|---|
 | `PUID` / `PGID` | `99` / `100` | The user and group ID the agent will run as. Match this to your host user to avoid file permission issues. |
 | `AGY_INSTANCE_NAME` | *(Optional)* | Locks the remote-control session to a specific name. Prevents offline "ghost" instances from being created when the container updates. |
-| `AGY_ALLOW_SUDO` | `false` | Set to `true` to give the agent passwordless `sudo` inside the container (e.g. so it can `apt-get install` tools). Off by default: an agent that reads untrusted content can be prompt-injected, and root lets injected commands tamper with the container and create root-owned files on your shares. `pip`, `npm` and `go install` work without it. |
+| `AGY_ALLOW_SUDO` | `false` | Set to `true` to give the agent passwordless `sudo` inside the container (e.g. so it can `apt-get install` tools). Off by default: an agent that reads untrusted content can be prompt-injected, and root lets injected commands tamper with the container and create root-owned files on your shares. `pip`, `npm`, `go install`, and `dotnet tool install -g` work without it. |
 | `AGY_ALLOW_ROOT` | `false` | The container refuses to start with `PUID=0` unless this is `true`. |
 
 > **Upgrading from an older image?** Earlier versions granted the agent passwordless `sudo` unconditionally. Set `AGY_ALLOW_SUDO=true` if you depend on it.
@@ -157,7 +157,7 @@ Everything the agent needs to come back as it was is in the `/config` mapping:
 | `config/plugins/` | Installed plugins. |
 | `antigravity-cli/conversations/`, `brain/`, `conversation_summaries.db` | Conversation history and memory, so `-c` can resume where it left off. |
 
-Go modules and binaries installed by the agent persist in `/config/go`.
+Go modules and binaries installed by the agent persist in `/config/go`. .NET NuGet packages and global tools persist in `/config/.nuget/packages` and `/config/.dotnet/tools`.
 
 ### Rebuilding from scratch
 1. Start the container with an empty `/config`. It creates the default `settings.json`.

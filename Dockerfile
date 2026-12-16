@@ -66,6 +66,36 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update && \
 # Allow Node.js scripts in /workspace to require globally installed packages (e.g. pptxgenjs)
 ENV NODE_PATH=/usr/lib/node_modules
 
+# Install native .NET 9.0 SDK (includes .NET & ASP.NET Core 9.0 runtimes)
+# from Canonical's signed dotnet/backports PPA (supports both amd64 and arm64),
+# placed before the CLI layer so .antigravity-version bumps reuse this cache.
+ARG DOTNET_CHANNEL=9.0
+# Primary fingerprint of Launchpad's ppa:dotnet/backports signing key
+ARG DOTNET_PPA_FINGERPRINT=45A3F127159BE9E5017811C62125B164E8E5D3FA
+RUN install -d -m 0755 /etc/apt/keyrings && \
+    curl -fsSL --retry 3 --retry-delay 2 \
+      "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x${DOTNET_PPA_FINGERPRINT}" \
+      -o /tmp/dotnet-ppa.asc && \
+    FPR="$(gpg --show-keys --with-colons /tmp/dotnet-ppa.asc | awk -F: '/^fpr:/ {print $10; exit}')" && \
+    if [ "$FPR" != "$DOTNET_PPA_FINGERPRINT" ]; then \
+      echo "ERROR: dotnet/backports PPA key fingerprint mismatch (got $FPR)" >&2; exit 1; \
+    fi && \
+    gpg --dearmor -o /etc/apt/keyrings/dotnet-backports.gpg /tmp/dotnet-ppa.asc && \
+    rm -f /tmp/dotnet-ppa.asc && \
+    echo "deb [signed-by=/etc/apt/keyrings/dotnet-backports.gpg] https://ppa.launchpadcontent.net/dotnet/backports/ubuntu noble main" \
+      > /etc/apt/sources.list.d/dotnet-backports.list && \
+    apt-get update && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      "dotnet-sdk-${DOTNET_CHANNEL}" && \
+    rm -rf /var/lib/apt/lists/*
+
+# Configure .NET environment to persist NuGet cache & global tools in /config
+ENV DOTNET_CLI_HOME=/config \
+    NUGET_PACKAGES=/config/.nuget/packages \
+    DOTNET_CLI_TELEMETRY_OPTOUT=1 \
+    DOTNET_NOLOGO=true
+ENV PATH="/config/.dotnet/tools:${PATH}"
+
 # Install Antigravity CLI
 # Cache is invalidated whenever .antigravity-version changes or AGY_VERSION build arg is provided.
 # The upstream installer always fetches the *latest* release (it verifies a sha512 from the
